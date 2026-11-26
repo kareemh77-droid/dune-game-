@@ -32076,9 +32076,9 @@ const GLB_FALLBACK={bill:AD+"billboards.glb"};   /* the original atlas (still sa
 const PAL=["120806","271613","341d1d","452124","4d2339","3d2f2d","572a2c","672e1d","632e3a","4f3d38","72363a","75364b","5f4c48","853e44","90412c","8c3e58","97474e","715d56","aa485e","a4535b","ae5a41","ffa030","8b766e","c55a68","d1644e","c8844a","ac968c","e28a69","e7b67a","d9bfab","e4d3c8","f4edde"];
 const FX=["lighting","haze","bloom","shafts","wet","dof","grade","grain","vignette","dust","unify","foreground"];
 const FXN={lighting:"4  Lighting (light strength)",haze:"5  Haze: mid buildings",bloom:"6  Bloom",shafts:"7  Light shafts",wet:"8  Wet reflections",dof:"9  Depth of field",grade:"10a Colour grade",grain:"10b Film grain",vignette:"10c Vignette",dust:"11 Dust / ash",unify:"12 Unify (pixels + palette)",foreground:"Foreground poles"};
-const DEF={v:3, fx:{lighting:[1,1],haze:[1,0.35],bloom:[1,0.55],shafts:[1,0.5],wet:[1,0.6],dof:[1,0.6],grade:[1,0.85],grain:[1,0.35],vignette:[1,0.6],dust:[1,0.6],unify:[1,0.8],foreground:[1,1]}, dark:0.03, fog:[182,118,100], pixel:1, depth:1, dither:0.35,
+const DEF={v:4, fx:{lighting:[1,1],haze:[1,0.35],bloom:[1,0.55],shafts:[1,0.5],wet:[1,0.6],dof:[1,0.6],grade:[1,0.85],grain:[1,0.35],vignette:[1,0.6],dust:[1,0.6],unify:[1,0.8],foreground:[1,1]}, dark:0.03, fog:[182,118,100], pixel:1, depth:1, dither:0.35,
   /* v2 tuning: 1 contrast, 2 haze by depth, 3 two-tone grade, 4 shafts, 5 bloom cap, 6 stone wall and ground, 7 billboard;  v3: 8 brightness (exposure, shadow lift) and a lighter default shadow depth */
-  t:{shadow:0.6, exp:1.15, lift:0.07, rebar:0.5, rebarVeil:0.3, pool:1.0, poolSize:1.3, hazeFar:2.0, hazePlay:0.0, cool:0.75, warm:0.7, depink:0.65, shaftSoft:0.75, shaftFade:0.7, bloomCap:0.5, ceil:0.92, gDark:0.38, gBlur:1.0, gFire:1.0, billGlow:1.0}};
+  t:{shadow:0.6, exp:1.15, lift:0.07, soft:0.2, pool:1.0, poolSize:1.3, hazeFar:2.0, hazePlay:0.0, cool:0.75, warm:0.7, depink:0.65, shaftSoft:0.75, shaftFade:0.7, bloomCap:0.5, ceil:0.92, gDark:0.38, gBlur:1.0, gFire:1.0, billGlow:1.0}};
 const clamp=(v,a,b)=>v<a?a:v>b?b:v, lerp=(a,b,t)=>a+(b-a)*t, sstep=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
 function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
 const rnd=mulberry(20261123);                      /* HD's own random numbers: the game's are never touched */
@@ -32087,7 +32087,7 @@ const rnd=mulberry(20261123);                      /* HD's own random numbers: t
 let Q="high"; try{const v=localStorage.getItem("ss_hd"); if(v==="low"||v==="high") Q=v;}catch(e){}
 function cloneDef(){return JSON.parse(JSON.stringify(DEF));}
 let C=cloneDef();
-try{const o=JSON.parse(localStorage.getItem("ss_hd_cfg")||"null"); if(o&&o.v===3){ for(const k of FX) if(o.fx&&Array.isArray(o.fx[k])) C.fx[k]=[o.fx[k][0]?1:0,clamp(+o.fx[k][1]||0,0,1.5)]; for(const k of ["dark","pixel","depth","dither"]) if(typeof o[k]==="number") C[k]=o[k]; if(Array.isArray(o.fog)&&o.fog.length===3) C.fog=o.fog.map(v=>clamp(v|0,0,255)); if(o.t) for(const k in C.t) if(typeof o.t[k]==="number") C.t[k]=o.t[k]; }}catch(e){}   /* saved positions from the first HD-2D build (no v) are ignored once, so the new defaults show */
+try{const o=JSON.parse(localStorage.getItem("ss_hd_cfg")||"null"); if(o&&o.v===4){ for(const k of FX) if(o.fx&&Array.isArray(o.fx[k])) C.fx[k]=[o.fx[k][0]?1:0,clamp(+o.fx[k][1]||0,0,1.5)]; for(const k of ["dark","pixel","depth","dither"]) if(typeof o[k]==="number") C[k]=o[k]; if(Array.isArray(o.fog)&&o.fog.length===3) C.fog=o.fog.map(v=>clamp(v|0,0,255)); if(o.t) for(const k in C.t) if(typeof o.t[k]==="number") C.t[k]=o.t[k]; }}catch(e){}   /* saved positions from the first HD-2D build (no v) are ignored once, so the new defaults show */
 function saveCfg(){try{localStorage.setItem("ss_hd_cfg",JSON.stringify(C));}catch(e){}}
 const fxOn=k=>C.fx[k][0]===1, fxV=k=>C.fx[k][0]?C.fx[k][1]:0;
 
@@ -32101,8 +32101,8 @@ let M={};                                           /* shader materials */
 let groups=[], lampDefs=[], billboard=null, glowCards=[], shaftMeshes=[], dustA=null, dustE=null, dustN=null, hemiB=null, sunB=null, hemiF=null, ptLights=[];
 let geom={ew:320,eh:160,k:1,S:1,ox:0,oy:0,cw:0,ch:0};
 let _sz=null; let slotsPL=[], slots3=[], wet=[], wetTick=0, frameTime=0, sizeKey="";
-const ENVW=1280, ENVH=720, GROUND_Y=462;           /* world y of the street's top surface: below it is the stone wall and ground */
-const U={focus:{value:D0}, range:{value:D0*1.5}, lat:{value:0}, latC:{value:null}};   /* latC is a Vector3 made in buildScene (THREE is not loaded yet when this file starts) */   /* shared uniforms for the depth-of-field alpha written by the 3D materials */
+const ENVW=1600, ENVH=900, GROUND_Y=462;           /* world y of the street's top surface: below it is the stone wall and ground */
+const U={focus:{value:D0}, range:{value:D0*1.5}};   /* shared uniforms for the depth-of-field alpha written by the 3D materials */
 const col=(r,g,b)=>new THREE_.Color(r/255,g/255,b/255);
 
 /* ------------------------------------------------------------ loading (lazy: nothing is downloaded on Low) */
@@ -32301,36 +32301,18 @@ function convertMaterials(root,fogOn,front){
       alphaTest:(old.transparent||old.alphaTest>0)&&old.map?0.5:0,emissive:0x000000});
     if(m.map){m.map.encoding=T.LinearEncoding; m.map.anisotropy=1;}
     if(front){ m.transparent=true; m.premultipliedAlpha=true; m.blending=T.NormalBlending; m.depthWrite=true; } else { m.transparent=false; m.blending=T.NoBlending; }
-    const lat=/^Building_0\d_(1|3)$/.test(o.name||"");   /* the rebar / scaffold lattices of the towers: their dark lines can be veiled in haze ("rebar calm") */
-    if(!front) m.onBeforeCompile=sh=>{ sh.uniforms.uFocus=U.focus; sh.uniforms.uRange=U.range; if(lat){ sh.uniforms.uLat=U.lat; sh.uniforms.uLatC=U.latC; }
-      sh.fragmentShader=sh.fragmentShader.replace("void main() {","uniform float uFocus; uniform float uRange;"+(lat?" uniform float uLat; uniform vec3 uLatC;":"")+"\nvoid main() {").replace("#include <dithering_fragment>","#include <dithering_fragment>\n"+(lat?" gl_FragColor.rgb=mix(gl_FragColor.rgb,uLatC,uLat);\n":"")+" gl_FragColor.a=clamp((vViewPosition.z-uFocus)/uRange,0.0,1.0);"); };
+    if(!front) m.onBeforeCompile=sh=>{ sh.uniforms.uFocus=U.focus; sh.uniforms.uRange=U.range;
+      sh.fragmentShader=sh.fragmentShader.replace("void main() {","uniform float uFocus; uniform float uRange;\nvoid main() {").replace("#include <dithering_fragment>","#include <dithering_fragment>\n gl_FragColor.a=clamp((vViewPosition.z-uFocus)/uRange,0.0,1.0);"); };
     m.userData.src=old; o.material=m; o.frustumCulled=true; });
 }
 function instance(key,name,u,opts){
   const src=SRC[key]; if(!src) return null; const node=name?src.getObjectByName(name):src; if(!node) return null;
   const o=node.clone(true); return o;
 }
-/* ---- "rebar calm": the Majadroid towers are meshes of many separate thin bars. At load the bars of each lattice mesh are grouped (bars that share corner points belong together)
-   and the triangles are re-ordered so the longest, most structural bars come first; the slider then simply draws the first N bars (setDrawRange), so fewer cross-bars = a calmer backdrop. ---- */
-const thinGeos=[]; let thinKey="";
-function prepThin(root){
-  root.traverse(o=>{ if(!o.isMesh||!/^Building_0\d_(1|3)$/.test(o.name)) return; const geo=o.geometry; if(geo.userData.thin) return;
-    const pos=geo.attributes.position, idx=geo.index, np=pos.count, nt=Math.floor((idx?idx.count:np)/3), vi=k=>idx?idx.getX(k):k;
-    const key=new Map(), par=[], vid=new Int32Array(np), find=a=>{ while(par[a]!==a){ par[a]=par[par[a]]; a=par[a]; } return a; };
-    for(let v=0;v<np;v++){ const k=Math.round(pos.getX(v)*400)+","+Math.round(pos.getY(v)*400)+","+Math.round(pos.getZ(v)*400); let id=key.get(k); if(id===undefined){ id=par.length; par.push(id); key.set(k,id); } vid[v]=id; }
-    for(let t=0;t<nt;t++){ const a=find(vid[vi(t*3)]), b=find(vid[vi(t*3+1)]), c=find(vid[vi(t*3+2)]); par[b]=a; par[find(c)]=find(a); }
-    const comps=new Map();
-    for(let t=0;t<nt;t++){ const r=find(vid[vi(t*3)]); let c=comps.get(r); if(!c){ c={tris:[],x0:1e9,y0:1e9,z0:1e9,x1:-1e9,y1:-1e9,z1:-1e9,h:0}; comps.set(r,c); } c.tris.push(t);
-      for(let j=0;j<3;j++){ const v=vi(t*3+j), x=pos.getX(v), y=pos.getY(v), z=pos.getZ(v); if(x<c.x0)c.x0=x; if(y<c.y0)c.y0=y; if(z<c.z0)c.z0=z; if(x>c.x1)c.x1=x; if(y>c.y1)c.y1=y; if(z>c.z1)c.z1=z; } }
-    const L=[...comps.values()]; for(const c of L){ const d=[c.x1-c.x0,c.y1-c.y0,c.z1-c.z0].sort((a,b)=>a-b); c.imp=((d[0]+d[1])*0.5+0.02)*Math.sqrt(d[2]+0.05); c.h=((c.tris[0]*2654435761)>>>0)/4294967296; }
-    L.sort((a,b)=>b.imp*(1+b.h*0.25)-a.imp*(1+a.h*0.25));                             /* thick, long bars (columns, beams) first; hair-thin rebar and short cross-bars go first when thinning (a little hashed so equal bars thin out evenly) */
-    const out=new Uint32Array(nt*3), cum=[0]; let w=0;
-    for(const c of L){ for(const t of c.tris){ for(let j=0;j<3;j++) out[w++]=vi(t*3+j); } cum.push(w); }
-    geo.setIndex(new THREE_.BufferAttribute(out,1)); geo.userData.thin={cum,n:L.length,low:/_3$/.test(o.name)}; thinGeos.push(geo); S.thinInfo=(S.thinInfo||[]).concat(o.name+":"+L.length); });
-}
-function applyThin(f){ const k=f.toFixed(3); if(k===thinKey) return; thinKey=k; for(const g of thinGeos){ const th=g.userData.thin, keep=Math.min(th.n,Math.max(1,Math.round(Math.pow(clamp(f,0,1),th.low?1.7:1)*th.n))); g.setDrawRange(0,th.cum[keep]); } }
+/* the tower lattices (rebar / scaffold bars: meshes Building_0x_1 and _3) are not drawn at all: they were too fine to read and only added noise behind the fighters */
+const isRebar=n=>/^Building_0\d_(1|3)$/.test(n||"");
 function buildScene(){
-  const T=THREE_; U.latC.value=new T.Vector3(0.6,0.42,0.38);
+  const T=THREE_; 
   sceneBack=new T.Scene(); sceneFront=new T.Scene();
   sceneBack.fog=new T.Fog(0xc88076,1500,4800); sceneFront.fog=null;
   camP=new T.PerspectiveCamera(30,2,40,9000);
@@ -32343,7 +32325,7 @@ function buildScene(){
   const addG=(obj,p,xl,yl,sc,rotY,front)=>{ const g=new T.Group(); g.add(obj); g.userData={p,xl,yl,sc,front:!!front}; g.rotation.y=(rotY||0)*Math.PI/180; (front?sceneFront:sceneBack).add(g); groups.push(g); return g; };
   const B=[["b07",0.50,470,560,420,12],["b05",0.64,690,560,250,-8],["b01",0.56,920,560,330,10],["b07",0.47,1130,560,380,-14],["b05",0.70,330,560,215,6],["b01",0.60,1320,560,285,-6]];
   const MH={b07:129,b05:72.4,b01:85.9}, MD={b07:62.8,b05:50,b01:50};
-  B.forEach((b,i)=>{ const [k,p,xl,yl,h,rot]=b; let o=instance(k,null); if(!o) o=placeholder(k,50,MH[k],MD[k]); else { convertMaterials(o,true,false); prepThin(o); }
+  B.forEach((b,i)=>{ const [k,p,xl,yl,h,rot]=b; let o=instance(k,null); if(!o) o=placeholder(k,50,MH[k],MD[k]); else { convertMaterials(o,true,false); o.traverse(m=>{ if(m.isMesh&&isRebar(m.name)) m.visible=false; }); }
     const g=addG(o,p,xl,yl,h/MH[k],rot,false); g.userData.name=k+"#"+i; g.userData.height=h/p; g.userData.mh=MH[k];
     if(i===2){ /* the billboard hangs on the face of this tower */
       let bb=instance("bill","Billboard_2"); if(bb){ convertMaterials(bb,true,false); bb.traverse(m=>{ if(m.isMesh){ m.material.emissive=new T.Color(0xffffff); m.material.emissiveMap=m.material.map; m.material.emissiveIntensity=0.55; } });
@@ -32424,7 +32406,7 @@ function begin(){
   if(!wanted()){ window.__HDFAR=1; if(glCv&&S.active){ glCv.style.display="none"; S.active=false; } return false; }
   if(!S.ready){ boot(); return false; }
   if(st.seed!==S.seed){ S.seed=st.seed; reset(); }
-  const cw=cv.width, ch=cv.height, Sx=cam.s*dpr, tex=Math.max(1,Sx*C.pixel);
+  const cw=cv.width, ch=cv.height, Sx=cam.s*dpr, sf=clamp(C.t.soft,0,1), tex=Math.max(1,Sx*C.pixel*lerp(0.6,1,sf));
   let ew=clamp(Math.ceil(cw/tex/32)*32,192,ENVW), eh=Math.ceil(ew*ch/cw); if(eh>ENVH){ eh=ENVH; }
   geom.cw=cw; geom.ch=ch; geom.ew=ew; geom.eh=eh; geom.k=ew/cw; geom.texel=cw/ew;
   const key=cw+"x"+ch+"/"+ew+"x"+eh;
@@ -32478,7 +32460,7 @@ function frame(){
   }
   /* lights */
   sceneBack.updateMatrixWorld(true);
-  const TU=C.t, lk=fxV("lighting"), on=fxOn("lighting"), shK=on?clamp(TU.shadow,0,1):0, poolK=TU.pool, psz=TU.poolSize;
+  const TU=C.t, sfv=clamp(TU.soft,0,1), lk=fxV("lighting"), on=fxOn("lighting"), shK=on?clamp(TU.shadow,0,1):0, poolK=TU.pool, psz=TU.poolSize;
   const cands=on?collect():[];
   assign(slotsPL,cands.filter(c=>c.pl),5,(s,c)=>{s.x=c.px;s.y=c.py;s.r=c.pr;s.c=c.col;s.f=c.fire?1:0;});
   assign(slots3,cands.filter(c=>c.d3),5,(s,c)=>{s.x=c.w3.x;s.y=c.w3.y;s.z=c.w3.z;s.d=c.w3.d;s.c=c.col;});
@@ -32494,7 +32476,7 @@ function frame(){
   hemiB.intensity=lerp(lerp(1.05,0.8,lkon),0.52+TU.lift*1.6,shK); sunB.intensity=lerp(lerp(0.9,0.7,lkon),0.26,shK);
   hemiB.color.setRGB(lerp(0.784,0.50,shK),lerp(0.541,0.56,shK),lerp(0.604,0.70,shK)); hemiB.groundColor.setRGB(lerp(0.227,0.11,shK),lerp(0.149,0.13,shK),lerp(0.188,0.20,shK));
   M.bk.uniforms.uBkTint.value.set(Math.min(1,lerp(1,0.56,shK)+TU.lift*1.6),Math.min(1,lerp(1,0.64,shK)+TU.lift*1.6),Math.min(1,lerp(1,0.80,shK)+TU.lift*1.2));
-  M.comp.uniforms.uExp.value=on?TU.exp:1; applyThin(TU.rebar); U.lat.value=TU.rebarVeil; U.latC.value.set(lerp(0.30,C.fog[0]/255,0.7),lerp(0.24,C.fog[1]/255,0.7),lerp(0.26,C.fog[2]/255,0.7));
+  M.comp.uniforms.uExp.value=on?TU.exp:1;
   M.comp.uniforms.uPoolSize.value=psz;
   /* haze by depth: far skyline = the painted haze scaled up, mid buildings = the 3D fog (light), play layer = a hair or nothing */
   const hOn=fxOn("haze"), hv=hOn?fxV("haze"):0, fog=sceneBack.fog; fog.color.setRGB(C.fog[0]/255,C.fog[1]/255,C.fog[2]/255);
@@ -32539,7 +32521,7 @@ function frame(){
     R.render(sceneFront,camP); }
   /* composite (lit play layer + env with depth of field + front) */
   const cu=M.comp.uniforms; cu.uRes.value.set(cw,ch); cu.uEnvScale.value.set(ew/ENVW,eh/ENVH); cu.uEnvTexel.value.set(1/ENVW,1/ENVH);
-  const dv2=fxOn("dof")?fxV("dof"):0; cu.uDof.value=dv2*zoomK*4.0; cu.uFrontBlur.value=fgOn?(0.5+dv2*zoomK*3.0):0; cu.uDark.value=C.dark; cu.uDbg.value=C.dbg?1:0;
+  const dv2=fxOn("dof")?fxV("dof")*lerp(0.3,1,sfv):0; cu.uDof.value=dv2*zoomK*4.0; cu.uFrontBlur.value=fgOn?(0.5+dv2*zoomK*3.0):0; cu.uDark.value=C.dark; cu.uDbg.value=C.dbg?1:0;
   cu.uGy.value=GROUND_Y*Sx+oy; cu.uGS.value=Sx; cu.uGDark.value=on?TU.gDark:0; cu.uGBlur.value=TU.gBlur*2.4*Sx; cu.uGFire.value=TU.gFire;
   pass(M.comp,rtS,cw,ch);
   /* bloom: half-resolution bright pass, then a blur at a quarter */
@@ -32548,7 +32530,7 @@ function frame(){
   M.blur.uniforms.tS.value=rtB1.texture; M.blur.uniforms.uDir.value.set(0,1.6/rtB1.height); pass(M.blur,rtB2,rtB2.width,rtB2.height);
   /* final: wet reflections, bloom, grade, vignette, grain, then the unify pass on the 3D environment only */
   const fu=M.fin.uniforms; fu.uRes.value.set(cw,ch); fu.uTime.value=tm; fu.uBloom.value=bv*0.9; fu.uGradeK.value=fxV("grade"); fu.uVig.value=fxV("vignette")*0.9; fu.uGrain.value=fxV("grain")*0.09*(still?1:0);
-  fu.uUnify.value=fxV("unify"); fu.uBlock.value=Math.max(1,cw/ew); fu.uDither.value=C.dither; fu.uWetK.value=fxOn("wet")?fxV("wet"):0;
+  fu.uUnify.value=fxV("unify")*lerp(0.75,1,sfv); fu.uBlock.value=Math.max(1,cw/ew); fu.uDither.value=C.dither*lerp(0.15,1,sfv); fu.uWetK.value=fxOn("wet")?fxV("wet"):0;
   fu.uCool.value=TU.cool; fu.uWarm.value=TU.warm; fu.uDepink.value=TU.depink; fu.uCeil.value=clamp(TU.ceil,0.6,1.0);
   pass(M.fin,null,cw,ch);
   S.frames++; if(now-S.t0>1000){ S.fps=Math.round(S.frames*1000/(now-S.t0)); S.frames=0; S.t0=now; }
@@ -32603,28 +32585,34 @@ function refreshPanel(){
   if(!panel) return; panel.innerHTML="";
   const h=document.createElement("h3"); h.innerHTML="<span>HD-2D · City Ruins</span>"; const x=document.createElement("button"); x.textContent="×"; x.onclick=()=>panel.style.display="none"; h.appendChild(x); panel.appendChild(h);
   const q=document.createElement("div"); q.style.cssText="display:flex;gap:6px;margin-bottom:4px"; for(const k of ["low","high"]){ const b=document.createElement("button"); b.textContent=k==="low"?"Low (2D, original)":"High (HD-2D)"; b.style.flex="1"; if(Q===k) b.className="sel"; b.onclick=()=>{ setQ(k); }; q.appendChild(b); } panel.appendChild(q);
-  const s1=document.createElement("div"); s1.className="sec"; s1.textContent="Effects (on/off + strength)"; panel.appendChild(s1);
+  const qs=document.createElement("div"); qs.className="sec"; qs.textContent="Quick settings"; panel.appendChild(qs);
+  slider(panel,"Brightness",0.5,2.0,0.01,()=>C.t.exp,v=>C.t.exp=v);
+  slider(panel,"Background softness (0 = crisp)",0,1,0.01,()=>C.t.soft,v=>C.t.soft=v);
+  slider(panel,"Light pool strength",0,2.5,0.01,()=>C.t.pool,v=>C.t.pool=v);
+  const adv=document.createElement("details"); adv.style.cssText="margin-top:10px"; const sm=document.createElement("summary"); sm.textContent="Advanced settings (all the other sliders)"; sm.style.cssText="cursor:pointer;color:#e8b84a;font:700 12px system-ui;padding:6px 0"; adv.appendChild(sm); panel.appendChild(adv);
+  adv.open=!!refreshPanel.advOpen; adv.addEventListener("toggle",()=>{ refreshPanel.advOpen=adv.open; });
+  const host=adv;
+  const s1=document.createElement("div"); s1.className="sec"; s1.textContent="Effects (on/off + strength)"; host.appendChild(s1);
   for(const k of FX){ const r=document.createElement("div"); r.className="row"; const cb=document.createElement("input"); cb.type="checkbox"; cb.checked=fxOn(k); cb.onchange=()=>{C.fx[k][0]=cb.checked?1:0; saveCfg();};
     const l=document.createElement("span"); l.textContent=FXN[k]; const i=document.createElement("input"); i.type="range"; i.min=0; i.max=(k==="bloom"||k==="dof")?1.5:1; i.step=0.01; i.value=C.fx[k][1]; const v=document.createElement("span"); v.className="val"; v.textContent=(+C.fx[k][1]).toFixed(2);
-    i.oninput=()=>{C.fx[k][1]=+i.value; v.textContent=(+i.value).toFixed(2); saveCfg();}; r.append(cb,l,i,v); panel.appendChild(r); }
-  const sec=t=>{ const e=document.createElement("div"); e.className="sec"; e.textContent=t; panel.appendChild(e); };
-  const ts=(label,key,min,max,step)=>slider(panel,label,min,max,step,()=>C.t[key],v=>C.t[key]=v);
-  sec("1 · Contrast and light pools"); ts("Shadow depth (0 = old look)","shadow",0,1,0.01); ts("Light pool strength","pool",0,2.5,0.01); ts("Light pool size","poolSize",0.5,2.5,0.01);
+    i.oninput=()=>{C.fx[k][1]=+i.value; v.textContent=(+i.value).toFixed(2); saveCfg();}; r.append(cb,l,i,v); host.appendChild(r); }
+  const sec=t=>{ const e=document.createElement("div"); e.className="sec"; e.textContent=t; host.appendChild(e); };
+  const ts=(label,key,min,max,step)=>slider(host,label,min,max,step,()=>C.t[key],v=>C.t[key]=v);
+  sec("1 · Contrast and light pools"); ts("Shadow depth (0 = old look)","shadow",0,1,0.01); ts("Light pool size","poolSize",0.5,2.5,0.01);
   sec("2 · Haze by depth (mid buildings = row 5 above)"); ts("Far skyline haze","hazeFar",0,3,0.01); ts("Play layer haze","hazePlay",0,0.5,0.005);
   sec("3 · Two-tone grade (strength = row 10a above)"); ts("Shadows cool (blue/teal)","cool",0,1.5,0.01); ts("Lights warm (orange)","warm",0,1.5,0.01); ts("Remove pink","depink",0,1.5,0.01);
   sec("4 · Light shafts (strength = row 7 above)"); ts("Shaft softness","shaftSoft",0,1,0.01); ts("Shaft fade-out toward bottom","shaftFade",0,1,0.01);
   sec("5 · Bloom cap (strength = row 6 above)"); ts("Bloom brightness cap","bloomCap",0.1,1,0.01); ts("Highlight ceiling (1 = none)","ceil",0.6,1,0.01);
   sec("6 · Stone wall and ground"); ts("Ground darkness","gDark",0,1,0.01); ts("Ground blur (depth of field)","gBlur",0,2,0.01); ts("Fire light on ground","gFire",0,2,0.01);
   sec("7 · Billboard"); ts("Billboard glow","billGlow",0,2,0.01);
-  sec("8 · Brightness"); ts("Exposure (overall)","exp",0.5,2.2,0.01); ts("Shadow lift (fills the darkest parts)","lift",0,0.3,0.005);
-  sec("9 · Building rebar"); ts("Rebar density (1 = all, lower = calmer)","rebar",0.05,1,0.01); ts("Rebar veil (haze over the bars)","rebarVeil",0,0.9,0.01);
-  const s2=document.createElement("div"); s2.className="sec"; s2.textContent="Global"; panel.appendChild(s2);
-  slider(panel,"Overall darkness",0,0.8,0.01,()=>C.dark,v=>C.dark=v);
-  const sw=document.createElement("div"); sw.style.cssText="height:10px;border-radius:5px;margin:3px 0"; const updSw=()=>sw.style.background="rgb("+C.fog.join(",")+")"; updSw(); panel.appendChild(sw);
-  ["Fog red","Fog green","Fog blue"].forEach((n,ci)=>slider(panel,n,0,255,1,()=>C.fog[ci],v=>{C.fog[ci]=v|0;updSw();},v=>v|0));
-  slider(panel,"Pixel size (world px)",0.5,4,0.05,()=>C.pixel,v=>C.pixel=v);
-  slider(panel,"Layer depth",0.4,1.6,0.01,()=>C.depth,v=>C.depth=v);
-  slider(panel,"Palette dither",0,1,0.01,()=>C.dither,v=>C.dither=v);
+  sec("8 · Brightness"); ts("Shadow lift (fills the darkest parts)","lift",0,0.3,0.005);
+  const s2=document.createElement("div"); s2.className="sec"; s2.textContent="Global"; host.appendChild(s2);
+  slider(host,"Overall darkness",0,0.8,0.01,()=>C.dark,v=>C.dark=v);
+  const sw=document.createElement("div"); sw.style.cssText="height:10px;border-radius:5px;margin:3px 0"; const updSw=()=>sw.style.background="rgb("+C.fog.join(",")+")"; updSw(); host.appendChild(sw);
+  ["Fog red","Fog green","Fog blue"].forEach((n,ci)=>slider(host,n,0,255,1,()=>C.fog[ci],v=>{C.fog[ci]=v|0;updSw();},v=>v|0));
+  slider(host,"Pixel size (world px)",0.5,4,0.05,()=>C.pixel,v=>C.pixel=v);
+  slider(host,"Layer depth",0.4,1.6,0.01,()=>C.depth,v=>C.depth=v);
+  slider(host,"Palette dither",0,1,0.01,()=>C.dither,v=>C.dither=v);
   const bar=document.createElement("div"); bar.style.cssText="display:flex;gap:6px;margin-top:8px";
   const cp=document.createElement("button"); cp.textContent="Copy settings"; cp.style.flex="1"; cp.onclick=()=>copySettings(cp);
   const rs=document.createElement("button"); rs.textContent="Reset"; rs.onclick=()=>{ C=cloneDef(); saveCfg(); refreshPanel(); };

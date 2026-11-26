@@ -28055,7 +28055,14 @@ function updateCamera(dt){
   else if(st){const m=activeMole();tx=m.x;ty=m.y-30;}
   const k=1-Math.exp(-dt*(fast?6:3.5));
   cam.s+=(ts-cam.s)*k; if(Math.abs(cam.s-ts)<0.002)cam.s=ts;
-  if(!cam.manual){cam.x+=(tx-cam.x)*k;cam.y+=(ty-cam.y)*k;}
+  const fam=st?activeMole():null; let fmv=0;   /* HD-2D test build: is the active fighter moving? */
+  if(fam){ if(window.__fm) fmv=Math.hypot(fam.x-window.__fm[0],fam.y-window.__fm[1]); window.__fm=[fam.x,fam.y]; if(fmv>0.12) window.__fmT=time; } else window.__fm=null;
+  const fwalk=!!fam&&fam.alive&&time-(window.__fmT||-9)<0.45;
+  if(!cam.manual){window.__fmF=0; const kk=fwalk?Math.max(k,1-Math.exp(-dt*6)):k; cam.x+=(tx-cam.x)*kk;cam.y+=(ty-cam.y)*kk;}
+  else if(!pan&&!pinch&&!projs.length&&!cam.full){   /* panned / pinched view: follow again while they move, and keep easing until the fighter is back in the middle */
+    if(fwalk) window.__fmF=1;
+    if(window.__fmF&&fam&&fam.alive){const kf=1-Math.exp(-dt*5); cam.x+=(fam.x-cam.x)*kf; cam.y+=(fam.y-30-cam.y)*kf; if(Math.abs(fam.x-cam.x)<5&&Math.abs(fam.y-30-cam.y)<8) window.__fmF=0;}
+  } else window.__fmF=0;
   clampCam();
 }
 const TORCH_FR=[];
@@ -28335,7 +28342,7 @@ function drawJumpArc(){
   if(!jumpCache||jumpCache.key!==key){const [vx,vy]=jumpVel(m,jaim);jumpCache={key,r:simMoleFlight(m.x,m.y,m.R,SR(m),!!CL(m).hov,vx,vy,320)};}
   const r=jumpCache.r, g=ctx, col=TEAMS[st.turnTeam].color, S=SR(m), fs=Math.max(9,10/cam.s);
   const hurtFall=!CL(m).hov&&r.fall>85, bad=r.pit||r.water||hurtFall;
-  for(let i=1;i<r.pts.length;i++){if(i%2)continue;const p=r.pts[i];g.globalAlpha=0.5+0.5*(i/r.pts.length);g.fillStyle="#120f1c";g.fillRect(Math.round(p[0])-2,Math.round(p[1]+S)-2,4,4);g.fillStyle=i%4?col:"#fff3d6";g.fillRect(Math.round(p[0])-1,Math.round(p[1]+S)-1,2,2);}
+  for(let i=1;i<r.pts.length;i++){if(i%2)continue;const p=r.pts[i];g.globalAlpha=0.85+0.15*(i/r.pts.length);g.fillStyle="#120f1c";g.fillRect(Math.round(p[0])-3,Math.round(p[1]+S)-3,6,6);g.fillStyle=i%4?col:"#fff3d6";g.fillRect(Math.round(p[0])-2,Math.round(p[1]+S)-2,4,4);}
   g.globalAlpha=1;
   const lx=Math.round(r.x), ly=Math.round(r.y+S);
   g.fillStyle="#120f1c"; g.fillRect(lx-m.R-1,ly-1,m.R*2+3,3);
@@ -28821,27 +28828,25 @@ function drawAim(){
   if(FAIM[weapon]){FAIM[weapon](ctx,m,col,ca,sa);ctx.globalAlpha=1;ctx.fillStyle=col;return;}
   if(wp.sniper){
     const sp=900, vx=ca*sp, vy=sa*sp, o2=projOrigin(m,vx,vy); let x=o2[0],y=o2[1];
-    ctx.fillStyle="#ff3a3a";
-    for(let i=0;i<700;i++){x+=ca*2;y+=sa*2;if(x<-10||x>W+10||y>H||y<-200||solid(x,y))break;let hit=false;for(const q of st.moles){if(q===m||!q.alive||hid(q))continue;if((q.x-x)*(q.x-x)+(q.y-y)*(q.y-y)<(q.R+2)*(q.R+2)){hit=true;break;}}if(hit)break;ctx.globalAlpha=0.55*(1-i/700)+0.15;if(i%3===0)ctx.fillRect(Math.round(x),Math.round(y),1,1);}
-    ctx.globalAlpha=0.9;ctx.fillRect(Math.round(x)-1,Math.round(y)-1,3,3);ctx.globalAlpha=1;ctx.fillStyle=col;return;
+    for(let i=0;i<700;i++){x+=ca*2;y+=sa*2;if(x<-10||x>W+10||y>H||y<-200||solid(x,y))break;let hit=false;for(const q of st.moles){if(q===m||!q.alive||hid(q))continue;if((q.x-x)*(q.x-x)+(q.y-y)*(q.y-y)<(q.R+2)*(q.R+2)){hit=true;break;}}if(hit)break;}
+    HDAIM.beam(ctx,o2[0],o2[1],x,y,"#ff2626",true); ctx.globalAlpha=1;ctx.fillStyle=col;return;
   }
   if(wp.gust){ctx.globalAlpha=0.45;for(let d=m.R+10;d<200;d+=8){for(const da of [-1.047,-0.5,0,0.5,1.047]){const a=aim.angle+da*Math.min(1,d/60)*0.55;ctx.fillRect(Math.round(m.x+Math.cos(a)*d),Math.round(m.y+Math.sin(a)*d),da===0?2:1,da===0?2:1);}}ctx.globalAlpha=1;return;}
-  if(wp.pellets){const o2=[m.x,m.y+SHOULDER[m.cls]];ctx.globalAlpha=0.6;for(let i=0;i<wp.pellets;i++){const a=aim.angle+(i-(wp.pellets-1)/2)*(wp.spread||0.07);for(let d=m.R+8;d<m.R+8+aim.power*150;d+=6)ctx.fillRect(Math.round(o2[0]+Math.cos(a)*d),Math.round(o2[1]+Math.sin(a)*d),1,1);}ctx.globalAlpha=1;}
+  if(wp.pellets){const o2=[m.x,m.y+SHOULDER[m.cls]];ctx.globalAlpha=0.95;for(let i=0;i<wp.pellets;i++){const a=aim.angle+(i-(wp.pellets-1)/2)*(wp.spread||0.07);for(let d=m.R+8;d<m.R+8+aim.power*150;d+=5)ctx.fillRect(Math.round(o2[0]+Math.cos(a)*d),Math.round(o2[1]+Math.sin(a)*d),2,2);}ctx.globalAlpha=1;}
   if(wp.hitscan&&(weapon==="amr"||weapon==="carbine")){
     const R=lineTrace(m,ca*900,sa*900),L=Math.hypot(R.x-R.o[0],R.y-R.o[1]);
-    ctx.fillStyle="#ff3a3a";for(let d=0;d<L;d+=3){ctx.globalAlpha=0.55*(1-d/1400)+0.15;ctx.fillRect(Math.round(R.o[0]+R.dx*d),Math.round(R.o[1]+R.dy*d),1,1);}
-    ctx.globalAlpha=0.9;ctx.fillRect(Math.round(R.x)-1,Math.round(R.y)-1,3,3);if(weapon==="amr"&&R.end!=="none"){ctx.globalAlpha=0.35;for(let a=0;a<6.283;a+=0.25)ctx.fillRect(Math.round(R.x+Math.cos(a)*16),Math.round(R.y+Math.sin(a)*16),1,1);}
+    HDAIM.beam(ctx,R.o[0],R.o[1],R.x,R.y,"#ff2626",true); ctx.fillStyle="#ff2626";ctx.globalAlpha=0.9;if(weapon==="amr"&&R.end!=="none"){ctx.globalAlpha=0.35;for(let a=0;a<6.283;a+=0.25)ctx.fillRect(Math.round(R.x+Math.cos(a)*16),Math.round(R.y+Math.sin(a)*16),1,1);}
     ctx.globalAlpha=1;ctx.fillStyle=col;return;
   }
   if(weapon==="megarail"){
     const R=megaTrace(m,ca*900,sa*900),L=Math.hypot(R.x-R.o[0],R.y-R.o[1]);
-    ctx.globalAlpha=0.55;ctx.fillStyle="#c8a0ff";for(let d=0;d<L;d+=4)ctx.fillRect(Math.round(R.o[0]+R.dx*d),Math.round(R.o[1]+R.dy*d),2,1);
+    HDAIM.beam(ctx,R.o[0],R.o[1],R.x,R.y,"#b784ff",false);
     ctx.globalAlpha=1;for(const id of R.hits){const tg=st.moles[id],r=tg.R+5;ctx.fillStyle=TEAMS[tg.team].color;for(let a=0;a<6.283;a+=0.3)ctx.fillRect(Math.round(tg.x+Math.cos(a)*r),Math.round(tg.y+Math.sin(a)*r),2,2);}
     ctx.fillStyle=col;return;
   }
   if(wp.hitscan){
     const R=railTrace(m,ca*900,sa*900);
-    ctx.globalAlpha=0.5;ctx.fillStyle="#7ee2ff";const L=Math.hypot(R.x-R.o[0],R.y-R.o[1]);for(let d=0;d<L;d+=5)ctx.fillRect(Math.round(R.o[0]+R.dx*d),Math.round(R.o[1]+R.dy*d),2,1);
+    HDAIM.beam(ctx,R.o[0],R.o[1],R.x,R.y,"#4fd6ff",false);
     ctx.globalAlpha=1; for(const id of R.hits){const tg=st.moles[id],r=tg.R+5;ctx.fillStyle=TEAMS[tg.team].color;for(let a=0;a<6.283;a+=0.3)ctx.fillRect(Math.round(tg.x+Math.cos(a)*r),Math.round(tg.y+Math.sin(a)*r),2,2);}
     ctx.fillStyle=col; return;
   }
@@ -28863,7 +28868,7 @@ function drawAim(){
   if(arc){drawArc(arc,col);return;}
   const n=Math.round(4+aim.power*12);
   /* the aim dashes: a dark edge round each one so they read on any background */
-  for(let i=0;i<n;i++){const d=m.R+8+i*7, s=i>n*0.6?3:2, x=Math.round(o[0]+ca*d-s/2), y=Math.round(o[1]+sa*d-s/2), a=0.5+0.5*(i/n);
+  for(let i=0;i<n;i++){const d=m.R+8+i*7, s=i>n*0.6?4:3, x=Math.round(o[0]+ca*d-s/2), y=Math.round(o[1]+sa*d-s/2), a=0.85+0.15*(i/n);
     ctx.globalAlpha=a*0.55;ctx.fillStyle="#120f1c";ctx.fillRect(x-1,y-1,s+2,s+2);ctx.globalAlpha=a;ctx.fillStyle=col;ctx.fillRect(x,y,s,s);}
   ctx.globalAlpha=1;
   const cx=Math.round(o[0]+ca*(m.R+8+n*7+6)), cy=Math.round(o[1]+sa*(m.R+8+n*7+6));
@@ -28878,6 +28883,7 @@ function drawAim(){
 const ARC_SHOW=0.55;
 function drawArc(arc,col){
   const P=arc.pts; let tot=0; for(let i=1;i<P.length;i++) tot+=Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]);
+  HDAIM.arc(ctx,P,tot*ARC_SHOW,col); return;
   const step=8, show=tot*ARC_SHOW; let d=0, next=10;
   for(let i=1;i<P.length&&next<=show;i++){
     const x0=P[i-1][0], y0=P[i-1][1], x1=P[i][0], y1=P[i][1], L=Math.hypot(x1-x0,y1-y0); if(L<1e-6) continue;
@@ -32070,9 +32076,9 @@ const GLB_FALLBACK={bill:AD+"billboards.glb"};   /* the original atlas (still sa
 const PAL=["120806","271613","341d1d","452124","4d2339","3d2f2d","572a2c","672e1d","632e3a","4f3d38","72363a","75364b","5f4c48","853e44","90412c","8c3e58","97474e","715d56","aa485e","a4535b","ae5a41","ffa030","8b766e","c55a68","d1644e","c8844a","ac968c","e28a69","e7b67a","d9bfab","e4d3c8","f4edde"];
 const FX=["lighting","haze","bloom","shafts","wet","dof","grade","grain","vignette","dust","unify","foreground"];
 const FXN={lighting:"4  Lighting (light strength)",haze:"5  Haze: mid buildings",bloom:"6  Bloom",shafts:"7  Light shafts",wet:"8  Wet reflections",dof:"9  Depth of field",grade:"10a Colour grade",grain:"10b Film grain",vignette:"10c Vignette",dust:"11 Dust / ash",unify:"12 Unify (pixels + palette)",foreground:"Foreground poles"};
-const DEF={v:2, fx:{lighting:[1,1],haze:[1,0.35],bloom:[1,0.55],shafts:[1,0.5],wet:[1,0.6],dof:[1,0.6],grade:[1,0.85],grain:[1,0.35],vignette:[1,0.6],dust:[1,0.6],unify:[1,0.8],foreground:[1,1]}, dark:0.03, fog:[182,118,100], pixel:1, depth:1, dither:0.35,
-  /* v2 tuning: 1 contrast, 2 haze by depth, 3 two-tone grade, 4 shafts, 5 bloom cap, 6 stone wall and ground, 7 billboard */
-  t:{shadow:0.8, pool:1.0, poolSize:1.3, hazeFar:2.0, hazePlay:0.0, cool:0.75, warm:0.7, depink:0.65, shaftSoft:0.75, shaftFade:0.7, bloomCap:0.5, ceil:0.92, gDark:0.38, gBlur:1.0, gFire:1.0, billGlow:1.0}};
+const DEF={v:3, fx:{lighting:[1,1],haze:[1,0.35],bloom:[1,0.55],shafts:[1,0.5],wet:[1,0.6],dof:[1,0.6],grade:[1,0.85],grain:[1,0.35],vignette:[1,0.6],dust:[1,0.6],unify:[1,0.8],foreground:[1,1]}, dark:0.03, fog:[182,118,100], pixel:1, depth:1, dither:0.35,
+  /* v2 tuning: 1 contrast, 2 haze by depth, 3 two-tone grade, 4 shafts, 5 bloom cap, 6 stone wall and ground, 7 billboard;  v3: 8 brightness (exposure, shadow lift) and a lighter default shadow depth */
+  t:{shadow:0.6, exp:1.15, lift:0.07, rebar:0.5, rebarVeil:0.3, pool:1.0, poolSize:1.3, hazeFar:2.0, hazePlay:0.0, cool:0.75, warm:0.7, depink:0.65, shaftSoft:0.75, shaftFade:0.7, bloomCap:0.5, ceil:0.92, gDark:0.38, gBlur:1.0, gFire:1.0, billGlow:1.0}};
 const clamp=(v,a,b)=>v<a?a:v>b?b:v, lerp=(a,b,t)=>a+(b-a)*t, sstep=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
 function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
 const rnd=mulberry(20261123);                      /* HD's own random numbers: the game's are never touched */
@@ -32081,7 +32087,7 @@ const rnd=mulberry(20261123);                      /* HD's own random numbers: t
 let Q="high"; try{const v=localStorage.getItem("ss_hd"); if(v==="low"||v==="high") Q=v;}catch(e){}
 function cloneDef(){return JSON.parse(JSON.stringify(DEF));}
 let C=cloneDef();
-try{const o=JSON.parse(localStorage.getItem("ss_hd_cfg")||"null"); if(o&&o.v===2){ for(const k of FX) if(o.fx&&Array.isArray(o.fx[k])) C.fx[k]=[o.fx[k][0]?1:0,clamp(+o.fx[k][1]||0,0,1.5)]; for(const k of ["dark","pixel","depth","dither"]) if(typeof o[k]==="number") C[k]=o[k]; if(Array.isArray(o.fog)&&o.fog.length===3) C.fog=o.fog.map(v=>clamp(v|0,0,255)); if(o.t) for(const k in C.t) if(typeof o.t[k]==="number") C.t[k]=o.t[k]; }}catch(e){}   /* saved positions from the first HD-2D build (no v) are ignored once, so the new defaults show */
+try{const o=JSON.parse(localStorage.getItem("ss_hd_cfg")||"null"); if(o&&o.v===3){ for(const k of FX) if(o.fx&&Array.isArray(o.fx[k])) C.fx[k]=[o.fx[k][0]?1:0,clamp(+o.fx[k][1]||0,0,1.5)]; for(const k of ["dark","pixel","depth","dither"]) if(typeof o[k]==="number") C[k]=o[k]; if(Array.isArray(o.fog)&&o.fog.length===3) C.fog=o.fog.map(v=>clamp(v|0,0,255)); if(o.t) for(const k in C.t) if(typeof o.t[k]==="number") C.t[k]=o.t[k]; }}catch(e){}   /* saved positions from the first HD-2D build (no v) are ignored once, so the new defaults show */
 function saveCfg(){try{localStorage.setItem("ss_hd_cfg",JSON.stringify(C));}catch(e){}}
 const fxOn=k=>C.fx[k][0]===1, fxV=k=>C.fx[k][0]?C.fx[k][1]:0;
 
@@ -32096,7 +32102,7 @@ let groups=[], lampDefs=[], billboard=null, glowCards=[], shaftMeshes=[], dustA=
 let geom={ew:320,eh:160,k:1,S:1,ox:0,oy:0,cw:0,ch:0};
 let _sz=null; let slotsPL=[], slots3=[], wet=[], wetTick=0, frameTime=0, sizeKey="";
 const ENVW=1280, ENVH=720, GROUND_Y=462;           /* world y of the street's top surface: below it is the stone wall and ground */
-const U={focus:{value:D0}, range:{value:D0*1.5}};   /* shared uniforms for the depth-of-field alpha written by the 3D materials */
+const U={focus:{value:D0}, range:{value:D0*1.5}, lat:{value:0}, latC:{value:null}};   /* latC is a Vector3 made in buildScene (THREE is not loaded yet when this file starts) */   /* shared uniforms for the depth-of-field alpha written by the 3D materials */
 const col=(r,g,b)=>new THREE_.Color(r/255,g/255,b/255);
 
 /* ------------------------------------------------------------ loading (lazy: nothing is downloaded on Low) */
@@ -32133,7 +32139,7 @@ void main(){ vec3 c=texture2D(tBK,vUv).rgb; float mx=max(c.r,max(c.g,c.b)), mn=m
   float em=smoothstep(0.50,0.82,mx)*smoothstep(0.12,0.40,mx-mn);      /* the glowing sky, the sun, the painted fires and the hazy far towers keep their light */
   c=mix(c*uBkTint,c,em); gl_FragColor=vec4(c,uCoc); }`;
 /* the composite: lit play layer over the 3D back scene (with its depth-of-field), under the 3D front scene */
-const FS_COMP=`uniform sampler2D tPL,tEnv,tFront; uniform vec2 uRes,uEnvScale,uEnvTexel; uniform float uDof,uFrontBlur,uDark,uLightOn,uDbg;
+const FS_COMP=`uniform sampler2D tPL,tEnv,tFront; uniform vec2 uRes,uEnvScale,uEnvTexel; uniform float uDof,uFrontBlur,uDark,uLightOn,uDbg,uExp;
 uniform vec3 uLp[6]; uniform vec3 uLc[6]; uniform float uLf[6]; uniform vec3 uAmbC; uniform vec2 uTap[12];
 uniform float uPoolSize,uGy,uGS,uGDark,uGBlur,uGFire,uHazePlay; uniform vec3 uFogC;
 varying vec2 vUv;
@@ -32173,7 +32179,7 @@ void main(){
     if(uFrontBlur>0.12){ vec4 acc=f; for(int i=0;i<12;i++){ acc+=texture2D(tFront,clamp(eu+uTap[i]*uFrontBlur*uEnvTexel,lo,hi)); } fb=acc/13.0; }
     col=col*(1.0-fb.a)+fb.rgb;
   }
-  col=shoulder(col*(1.0-uDark));
+  col=shoulder(col*(1.0-uDark)*uExp);
   float wetF=(pl.a>0.975&&pl.a<0.9985)?1.0:0.0;
   float mask=clamp((1.0-pl.a)+f.a,0.0,1.0)*(1.0-wetF);
   gl_FragColor=vec4(col,mask*0.4+wetF*0.6);
@@ -32263,7 +32269,7 @@ function initGL(){
   M.bk=mat(FS_BK,{tBK:{value:bkTex},uCoc:{value:1},uBkTint:{value:new T.Vector3(1,1,1)}});
   M.comp=mat(FS_COMP,{tPL:{value:plTex},tEnv:{value:rtB.texture},tFront:{value:rtF.texture},uRes:{value:new T.Vector2(64,64)},uEnvScale:{value:new T.Vector2(1,1)},uEnvTexel:{value:new T.Vector2(1/ENVW,1/ENVH)},
     uDof:{value:0},uFrontBlur:{value:0},uDark:{value:0},uLightOn:{value:1},uDbg:{value:0},uLp:{value:lp},uLc:{value:lc},uLf:{value:lf},uAmbC:{value:new T.Vector3(1,1,1)},uTap:{value:taps},
-    uPoolSize:{value:1},uGy:{value:1e5},uGS:{value:1},uGDark:{value:0},uGBlur:{value:0},uGFire:{value:1},uHazePlay:{value:0},uFogC:{value:new T.Vector3(0.7,0.46,0.4)}});
+    uPoolSize:{value:1},uGy:{value:1e5},uGS:{value:1},uGDark:{value:0},uGBlur:{value:0},uGFire:{value:1},uHazePlay:{value:0},uExp:{value:1},uFogC:{value:new T.Vector3(0.7,0.46,0.4)}});
   M.bright=mat(FS_BRIGHT,{tS:{value:rtS.texture},uTexel:{value:new T.Vector2(1/64,1/64)},uThr:{value:0.72},uCap:{value:0.5}});
   M.blur=mat(FS_BLUR,{tS:{value:rtB0.texture},uDir:{value:new T.Vector2(0.01,0)}});
   M.fin=mat(FS_FINAL,{tS:{value:rtS.texture},tBloom:{value:rtB2.texture},tLut:{value:lutTex},uRes:{value:new T.Vector2(64,64)},uTime:{value:0},uBloom:{value:0.5},uGradeK:{value:0.7},uVig:{value:0.6},uGrain:{value:0.03},uUnify:{value:0.8},uBlock:{value:3},uDither:{value:0.5},uWetK:{value:0.6},
@@ -32295,15 +32301,36 @@ function convertMaterials(root,fogOn,front){
       alphaTest:(old.transparent||old.alphaTest>0)&&old.map?0.5:0,emissive:0x000000});
     if(m.map){m.map.encoding=T.LinearEncoding; m.map.anisotropy=1;}
     if(front){ m.transparent=true; m.premultipliedAlpha=true; m.blending=T.NormalBlending; m.depthWrite=true; } else { m.transparent=false; m.blending=T.NoBlending; }
-    if(!front) m.onBeforeCompile=sh=>{ sh.uniforms.uFocus=U.focus; sh.uniforms.uRange=U.range; sh.fragmentShader=sh.fragmentShader.replace("void main() {","uniform float uFocus; uniform float uRange;\nvoid main() {").replace("#include <dithering_fragment>","#include <dithering_fragment>\n gl_FragColor.a=clamp((vViewPosition.z-uFocus)/uRange,0.0,1.0);"); };
+    const lat=/^Building_0\d_(1|3)$/.test(o.name||"");   /* the rebar / scaffold lattices of the towers: their dark lines can be veiled in haze ("rebar calm") */
+    if(!front) m.onBeforeCompile=sh=>{ sh.uniforms.uFocus=U.focus; sh.uniforms.uRange=U.range; if(lat){ sh.uniforms.uLat=U.lat; sh.uniforms.uLatC=U.latC; }
+      sh.fragmentShader=sh.fragmentShader.replace("void main() {","uniform float uFocus; uniform float uRange;"+(lat?" uniform float uLat; uniform vec3 uLatC;":"")+"\nvoid main() {").replace("#include <dithering_fragment>","#include <dithering_fragment>\n"+(lat?" gl_FragColor.rgb=mix(gl_FragColor.rgb,uLatC,uLat);\n":"")+" gl_FragColor.a=clamp((vViewPosition.z-uFocus)/uRange,0.0,1.0);"); };
     m.userData.src=old; o.material=m; o.frustumCulled=true; });
 }
 function instance(key,name,u,opts){
   const src=SRC[key]; if(!src) return null; const node=name?src.getObjectByName(name):src; if(!node) return null;
   const o=node.clone(true); return o;
 }
+/* ---- "rebar calm": the Majadroid towers are meshes of many separate thin bars. At load the bars of each lattice mesh are grouped (bars that share corner points belong together)
+   and the triangles are re-ordered so the longest, most structural bars come first; the slider then simply draws the first N bars (setDrawRange), so fewer cross-bars = a calmer backdrop. ---- */
+const thinGeos=[]; let thinKey="";
+function prepThin(root){
+  root.traverse(o=>{ if(!o.isMesh||!/^Building_0\d_(1|3)$/.test(o.name)) return; const geo=o.geometry; if(geo.userData.thin) return;
+    const pos=geo.attributes.position, idx=geo.index, np=pos.count, nt=Math.floor((idx?idx.count:np)/3), vi=k=>idx?idx.getX(k):k;
+    const key=new Map(), par=[], vid=new Int32Array(np), find=a=>{ while(par[a]!==a){ par[a]=par[par[a]]; a=par[a]; } return a; };
+    for(let v=0;v<np;v++){ const k=Math.round(pos.getX(v)*400)+","+Math.round(pos.getY(v)*400)+","+Math.round(pos.getZ(v)*400); let id=key.get(k); if(id===undefined){ id=par.length; par.push(id); key.set(k,id); } vid[v]=id; }
+    for(let t=0;t<nt;t++){ const a=find(vid[vi(t*3)]), b=find(vid[vi(t*3+1)]), c=find(vid[vi(t*3+2)]); par[b]=a; par[find(c)]=find(a); }
+    const comps=new Map();
+    for(let t=0;t<nt;t++){ const r=find(vid[vi(t*3)]); let c=comps.get(r); if(!c){ c={tris:[],x0:1e9,y0:1e9,z0:1e9,x1:-1e9,y1:-1e9,z1:-1e9,h:0}; comps.set(r,c); } c.tris.push(t);
+      for(let j=0;j<3;j++){ const v=vi(t*3+j), x=pos.getX(v), y=pos.getY(v), z=pos.getZ(v); if(x<c.x0)c.x0=x; if(y<c.y0)c.y0=y; if(z<c.z0)c.z0=z; if(x>c.x1)c.x1=x; if(y>c.y1)c.y1=y; if(z>c.z1)c.z1=z; } }
+    const L=[...comps.values()]; for(const c of L){ const d=[c.x1-c.x0,c.y1-c.y0,c.z1-c.z0].sort((a,b)=>a-b); c.imp=((d[0]+d[1])*0.5+0.02)*Math.sqrt(d[2]+0.05); c.h=((c.tris[0]*2654435761)>>>0)/4294967296; }
+    L.sort((a,b)=>b.imp*(1+b.h*0.25)-a.imp*(1+a.h*0.25));                             /* thick, long bars (columns, beams) first; hair-thin rebar and short cross-bars go first when thinning (a little hashed so equal bars thin out evenly) */
+    const out=new Uint32Array(nt*3), cum=[0]; let w=0;
+    for(const c of L){ for(const t of c.tris){ for(let j=0;j<3;j++) out[w++]=vi(t*3+j); } cum.push(w); }
+    geo.setIndex(new THREE_.BufferAttribute(out,1)); geo.userData.thin={cum,n:L.length,low:/_3$/.test(o.name)}; thinGeos.push(geo); S.thinInfo=(S.thinInfo||[]).concat(o.name+":"+L.length); });
+}
+function applyThin(f){ const k=f.toFixed(3); if(k===thinKey) return; thinKey=k; for(const g of thinGeos){ const th=g.userData.thin, keep=Math.min(th.n,Math.max(1,Math.round(Math.pow(clamp(f,0,1),th.low?1.7:1)*th.n))); g.setDrawRange(0,th.cum[keep]); } }
 function buildScene(){
-  const T=THREE_;
+  const T=THREE_; U.latC.value=new T.Vector3(0.6,0.42,0.38);
   sceneBack=new T.Scene(); sceneFront=new T.Scene();
   sceneBack.fog=new T.Fog(0xc88076,1500,4800); sceneFront.fog=null;
   camP=new T.PerspectiveCamera(30,2,40,9000);
@@ -32316,7 +32343,7 @@ function buildScene(){
   const addG=(obj,p,xl,yl,sc,rotY,front)=>{ const g=new T.Group(); g.add(obj); g.userData={p,xl,yl,sc,front:!!front}; g.rotation.y=(rotY||0)*Math.PI/180; (front?sceneFront:sceneBack).add(g); groups.push(g); return g; };
   const B=[["b07",0.50,470,560,420,12],["b05",0.64,690,560,250,-8],["b01",0.56,920,560,330,10],["b07",0.47,1130,560,380,-14],["b05",0.70,330,560,215,6],["b01",0.60,1320,560,285,-6]];
   const MH={b07:129,b05:72.4,b01:85.9}, MD={b07:62.8,b05:50,b01:50};
-  B.forEach((b,i)=>{ const [k,p,xl,yl,h,rot]=b; let o=instance(k,null); if(!o) o=placeholder(k,50,MH[k],MD[k]); else convertMaterials(o,true,false);
+  B.forEach((b,i)=>{ const [k,p,xl,yl,h,rot]=b; let o=instance(k,null); if(!o) o=placeholder(k,50,MH[k],MD[k]); else { convertMaterials(o,true,false); prepThin(o); }
     const g=addG(o,p,xl,yl,h/MH[k],rot,false); g.userData.name=k+"#"+i; g.userData.height=h/p; g.userData.mh=MH[k];
     if(i===2){ /* the billboard hangs on the face of this tower */
       let bb=instance("bill","Billboard_2"); if(bb){ convertMaterials(bb,true,false); bb.traverse(m=>{ if(m.isMesh){ m.material.emissive=new T.Color(0xffffff); m.material.emissiveMap=m.material.map; m.material.emissiveIntensity=0.55; } });
@@ -32362,6 +32389,9 @@ function collect(){
   const c3=(wx,wy,z,d)=>({x:wx-W/2,y:H/2-wy,z,d});
   if(typeof torches!=="undefined") torches.forEach((t,i)=>{
     if(t.flash) return; let r=0,I=0,col,fire=false;
+    /* the game only draws a torch while the wall it is mounted on is still standing (drawTorches), and a lamp only while it is on: a blasted torch must stop lighting the scene too */
+    if(!t.soft&&typeof S32!=="undefined"&&!S32[Math.floor(t.y+3)*W+Math.floor(t.x)]) return;
+    if(t.lamp&&typeof lampOn==="function"&&!lampOn(t)) return;
     if(!t.lamp){ r=95; I=1.0*(0.85+0.15*Math.sin(T*9+t.x)*still); col=[1,0.6,0.25]; fire=true; }
     else if(t.bd&&t.r>=20){ r=t.r*3.4; I=0.55; col=toCol(t.glow); }
     else return;
@@ -32459,11 +32489,12 @@ function frame(){
   for(let i=0;i<5;i++){ const s=slots3[i], L=ptLights[i]; L.position.set(s.x,s.y,s.z); L.distance=s.d*psz; L.intensity=s.I*lk*gain3; L.color.setRGB(s.c[0],s.c[1],s.c[2]); if(s.I>0.02) nl++; }
   S.lights=nl; S.dyn=6;
   /* contrast: a dark, cool ambient (play layer, 3D scene and painted backdrop) so that only the light pools are bright */
-  const lkon=lk*(on?1:0), aOld=[lerp(1,0.82,lkon),lerp(1,0.75,lkon),lerp(1,0.78,lkon)], aDark=[0.36,0.42,0.54];
+  const lkon=lk*(on?1:0), aOld=[lerp(1,0.82,lkon),lerp(1,0.75,lkon),lerp(1,0.78,lkon)], aDark=[0.36,0.42,0.54].map(v=>v+TU.lift);
   M.comp.uniforms.uAmbC.value.set(lerp(aOld[0],aDark[0],shK),lerp(aOld[1],aDark[1],shK),lerp(aOld[2],aDark[2],shK));
-  hemiB.intensity=lerp(lerp(1.05,0.8,lkon),0.52,shK); sunB.intensity=lerp(lerp(0.9,0.7,lkon),0.26,shK);
+  hemiB.intensity=lerp(lerp(1.05,0.8,lkon),0.52+TU.lift*1.6,shK); sunB.intensity=lerp(lerp(0.9,0.7,lkon),0.26,shK);
   hemiB.color.setRGB(lerp(0.784,0.50,shK),lerp(0.541,0.56,shK),lerp(0.604,0.70,shK)); hemiB.groundColor.setRGB(lerp(0.227,0.11,shK),lerp(0.149,0.13,shK),lerp(0.188,0.20,shK));
-  M.bk.uniforms.uBkTint.value.set(lerp(1,0.56,shK),lerp(1,0.64,shK),lerp(1,0.80,shK));
+  M.bk.uniforms.uBkTint.value.set(Math.min(1,lerp(1,0.56,shK)+TU.lift*1.6),Math.min(1,lerp(1,0.64,shK)+TU.lift*1.6),Math.min(1,lerp(1,0.80,shK)+TU.lift*1.2));
+  M.comp.uniforms.uExp.value=on?TU.exp:1; applyThin(TU.rebar); U.lat.value=TU.rebarVeil; U.latC.value.set(lerp(0.30,C.fog[0]/255,0.7),lerp(0.24,C.fog[1]/255,0.7),lerp(0.26,C.fog[2]/255,0.7));
   M.comp.uniforms.uPoolSize.value=psz;
   /* haze by depth: far skyline = the painted haze scaled up, mid buildings = the 3D fog (light), play layer = a hair or nothing */
   const hOn=fxOn("haze"), hv=hOn?fxV("haze"):0, fog=sceneBack.fog; fog.color.setRGB(C.fog[0]/255,C.fog[1]/255,C.fog[2]/255);
@@ -32585,6 +32616,8 @@ function refreshPanel(){
   sec("5 · Bloom cap (strength = row 6 above)"); ts("Bloom brightness cap","bloomCap",0.1,1,0.01); ts("Highlight ceiling (1 = none)","ceil",0.6,1,0.01);
   sec("6 · Stone wall and ground"); ts("Ground darkness","gDark",0,1,0.01); ts("Ground blur (depth of field)","gBlur",0,2,0.01); ts("Fire light on ground","gFire",0,2,0.01);
   sec("7 · Billboard"); ts("Billboard glow","billGlow",0,2,0.01);
+  sec("8 · Brightness"); ts("Exposure (overall)","exp",0.5,2.2,0.01); ts("Shadow lift (fills the darkest parts)","lift",0,0.3,0.005);
+  sec("9 · Building rebar"); ts("Rebar density (1 = all, lower = calmer)","rebar",0.05,1,0.01); ts("Rebar veil (haze over the bars)","rebarVeil",0,0.9,0.01);
   const s2=document.createElement("div"); s2.className="sec"; s2.textContent="Global"; panel.appendChild(s2);
   slider(panel,"Overall darkness",0,0.8,0.01,()=>C.dark,v=>C.dark=v);
   const sw=document.createElement("div"); sw.style.cssText="height:10px;border-radius:5px;margin:3px 0"; const updSw=()=>sw.style.background="rgb("+C.fog.join(",")+")"; updSw(); panel.appendChild(sw);
@@ -32608,6 +32641,44 @@ if(typeof document!=="undefined"){ const go=()=>{ ensureUI(); }; if(document.rea
 
 return {begin,cam:cam_,toPlay,wetMark,toOverlay,compose,resMul,reset,status:()=>({q:Q,active:S.active,ready:!!S.ready,err:S.err,tris:S.tris,lights:S.lights,dyn:S.dyn,fps:S.fps,placeholders:S.placeholders.slice(),missing:S.missing.slice(),wet:wet.map(w=>[w.x,w.y,w.rx,+w.a.toFixed(2)])}),
   cfg:()=>C, setCfg:(o)=>{ Object.assign(C,o); saveCfg(); refreshPanel(); }, setQ, json:settingsJSON, debug:()=>({plCv,bkCv,groups,geom,wet,slotsPL,slots3,camP,sceneBack,sceneFront,R,M,rtB,rtF,rtS})};
+})();
+
+/* =====================================================================
+   AIM LINES (test build): the sniper / rifle sight lines and the lobbed-attack arcs are drawn as SOLID, bold, dark-edged lines with a soft glow,
+   so they read clearly against the busy, bright City Ruins backdrop. The game's original dotted versions stay in the shipping game.
+   Called from patched drawAim / drawArc / drawJumpArc; everything is in world units (the canvas transform is already the camera).
+   ===================================================================== */
+window.HDAIM=(function(){
+  const wu=px=>Math.max(px,px*1.35/Math.max(0.6,(typeof cam!=="undefined"?cam.s:1)));   /* px-ish width that stays readable when zoomed out */
+  function strokePts(g,pts,w,col,a,i0,i1){ g.globalAlpha=a; g.strokeStyle=col; g.lineWidth=w; g.beginPath(); g.moveTo(pts[i0][0],pts[i0][1]); for(let i=i0+1;i<=i1;i++) g.lineTo(pts[i][0],pts[i][1]); g.stroke(); }
+  /* a straight hitscan sight line */
+  function beam(g,x0,y0,x1,y1,col,strong){
+    const w=wu(strong?2.2:1.8), pts=[[x0,y0],[x1,y1]];
+    g.save(); g.lineCap="round"; g.lineJoin="round";
+    strokePts(g,pts,w*3.4,col,strong?0.2:0.14,0,1);                 /* soft glow */
+    strokePts(g,pts,w+wu(2),"#120f1c",0.62,0,1);                     /* dark edge */
+    strokePts(g,pts,w,col,0.98,0,1);                                 /* solid core */
+    strokePts(g,pts,Math.max(1,w*0.38),"#fff0e6",strong?0.55:0.4,0,1); /* hot centre thread */
+    const r=wu(3.2);                                                 /* where it ends */
+    g.globalAlpha=0.7; g.fillStyle="#120f1c"; g.fillRect(Math.round(x1-r-1),Math.round(y1-r-1),Math.round(r*2+2),Math.round(r*2+2));
+    g.globalAlpha=1; g.fillStyle=col; g.fillRect(Math.round(x1-r),Math.round(y1-r),Math.round(r*2),Math.round(r*2));
+    g.restore(); g.globalAlpha=1;
+  }
+  /* the first `show` world-units of a lobbed attack's flight, solid, fading a little towards its far end */
+  function arc(g,P,show,col){
+    const q=[P[0]]; let d=0;
+    for(let i=1;i<P.length&&d<show;i++){ const L=Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]); if(L<1e-6) continue;
+      if(d+L>show){ const t=(show-d)/L; q.push([P[i-1][0]+(P[i][0]-P[i-1][0])*t,P[i-1][1]+(P[i][1]-P[i-1][1])*t]); d=show; break; }
+      q.push(P[i]); d+=L; }
+    if(q.length<2) return;
+    const w=wu(2.4), n=q.length-1, seg=Math.max(1,Math.ceil(n/12));
+    g.save(); g.lineCap="round"; g.lineJoin="round";
+    for(let i0=0;i0<n;i0+=seg){ const i1=Math.min(n,i0+seg), f=i0/n; strokePts(g,q,w*3.2,col,0.16*(1-0.5*f),i0,i1); }
+    for(let i0=0;i0<n;i0+=seg){ const i1=Math.min(n,i0+seg), f=i0/n; strokePts(g,q,w+wu(2),"#120f1c",0.6*(1-0.35*f),i0,i1); }
+    for(let i0=0;i0<n;i0+=seg){ const i1=Math.min(n,i0+seg), f=i0/n; strokePts(g,q,w,col,0.98-0.3*f,i0,i1); }
+    g.restore(); g.globalAlpha=1;
+  }
+  return {beam,arc};
 })();
 
 </script>

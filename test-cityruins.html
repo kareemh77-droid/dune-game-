@@ -32381,7 +32381,7 @@ function collect(){
     /* the game only draws a torch while the wall it is mounted on is still standing (drawTorches), and a lamp only while it is on: a blasted torch must stop lighting the scene too */
     if(!t.soft&&typeof S32!=="undefined"&&!S32[Math.floor(t.y+3)*W+Math.floor(t.x)]) return;
     if(t.lamp&&typeof lampOn==="function"&&!lampOn(t)) return;
-    if(!t.lamp){ r=66; I=0.8*(0.85+0.15*Math.sin(T*9+t.x)*still); col=[1,0.6,0.25]; fire=true; }
+    if(!t.lamp) return;   /* burning barrels / fires: no extra HD light, only the game's own small glow (an HD pool here washed the whole base orange) */
     else if(t.bd&&t.r>=20){ r=t.r*3.4; I=0.55; col=toCol(t.glow); }
     else return;
     const px=sx(t.x), py=sy(t.y); if(!vis(px,py,r*Sx)) return;
@@ -32590,7 +32590,7 @@ function slider(parent,label,min,max,step,get,set,fmt){
 }
 function refreshPanel(){
   if(!panel) return; panel.innerHTML="";
-  const h=document.createElement("h3"); h.innerHTML="<span>HD-2D · City Ruins</span>"; const x=document.createElement("button"); x.textContent="×"; x.onclick=()=>panel.style.display="none"; h.appendChild(x); panel.appendChild(h);
+  const h=document.createElement("h3"); h.innerHTML="<span>HD-2D · City Ruins <small style='opacity:.7'>(base v12.3 · test build 8)</small></span>"; const x=document.createElement("button"); x.textContent="×"; x.onclick=()=>panel.style.display="none"; h.appendChild(x); panel.appendChild(h);
   const q=document.createElement("div"); q.style.cssText="display:flex;gap:6px;margin-bottom:4px"; for(const k of ["low","high"]){ const b=document.createElement("button"); b.textContent=k==="low"?"Low (2D, original)":"High (HD-2D)"; b.style.flex="1"; if(Q===k) b.className="sel"; b.onclick=()=>{ setQ(k); }; q.appendChild(b); } panel.appendChild(q);
   const qs=document.createElement("div"); qs.className="sec"; qs.textContent="Quick settings"; panel.appendChild(qs);
   slider(panel,"Brightness",0.5,2.0,0.01,()=>C.t.exp,v=>C.t.exp=v);
@@ -32648,13 +32648,14 @@ window.HDAIM=(function(){
   function strokePts(g,pts,w,col,a,i0,i1){ g.globalAlpha=a; g.strokeStyle=col; g.lineWidth=w; g.beginPath(); g.moveTo(pts[i0][0],pts[i0][1]); for(let i=i0+1;i<=i1;i++) g.lineTo(pts[i][0],pts[i][1]); g.stroke(); }
   /* a straight hitscan sight line */
   function beam(g,x0,y0,x1,y1,col,strong){
-    const w=wu(strong?2.2:1.8), pts=[[x0,y0],[x1,y1]];
-    g.save(); g.lineCap="round"; g.lineJoin="round";
-    strokePts(g,pts,w*3.4,col,strong?0.2:0.14,0,1);                 /* soft glow */
-    strokePts(g,pts,w+wu(2),"#120f1c",0.62,0,1);                     /* dark edge */
-    strokePts(g,pts,w,col,0.98,0,1);                                 /* solid core */
-    strokePts(g,pts,Math.max(1,w*0.38),"#fff0e6",strong?0.55:0.4,0,1); /* hot centre thread */
-    const r=wu(3.2);                                                 /* where it ends */
+    const w=wu(strong?1.8:1.5), pts=[[x0,y0],[x1,y1]];
+    g.save(); g.lineCap="butt"; g.lineJoin="round";
+    strokePts(g,pts,w*2.6,col,strong?0.1:0.07,0,1);                  /* faint glow under it */
+    g.setLineDash([wu(6),wu(3.5)]);                                  /* long dashes: between the old dots and a solid bar */
+    strokePts(g,pts,w+wu(1.2),"#120f1c",0.4,0,1);                    /* thin dark edge */
+    strokePts(g,pts,w,col,0.85,0,1);
+    g.setLineDash([]);
+    const r=wu(2.4);                                                 /* where it ends */
     g.globalAlpha=0.7; g.fillStyle="#120f1c"; g.fillRect(Math.round(x1-r-1),Math.round(y1-r-1),Math.round(r*2+2),Math.round(r*2+2));
     g.globalAlpha=1; g.fillStyle=col; g.fillRect(Math.round(x1-r),Math.round(y1-r),Math.round(r*2),Math.round(r*2));
     g.restore(); g.globalAlpha=1;
@@ -32666,11 +32667,15 @@ window.HDAIM=(function(){
       if(d+L>show){ const t=(show-d)/L; q.push([P[i-1][0]+(P[i][0]-P[i-1][0])*t,P[i-1][1]+(P[i][1]-P[i-1][1])*t]); d=show; break; }
       q.push(P[i]); d+=L; }
     if(q.length<2) return;
-    const w=wu(2.4), n=q.length-1, seg=Math.max(1,Math.ceil(n/12));
-    g.save(); g.lineCap="round"; g.lineJoin="round";
-    for(let i0=0;i0<n;i0+=seg){ const i1=Math.min(n,i0+seg), f=i0/n; strokePts(g,q,w*3.2,col,0.16*(1-0.5*f),i0,i1); }
-    for(let i0=0;i0<n;i0+=seg){ const i1=Math.min(n,i0+seg), f=i0/n; strokePts(g,q,w+wu(2),"#120f1c",0.6*(1-0.35*f),i0,i1); }
-    for(let i0=0;i0<n;i0+=seg){ const i1=Math.min(n,i0+seg), f=i0/n; strokePts(g,q,w,col,0.98-0.3*f,i0,i1); }
+    const w=wu(1.9), n=q.length-1, seg=Math.max(1,Math.ceil(n/12));
+    g.save(); g.lineCap="butt"; g.lineJoin="round";
+    for(let i0=0;i0<n;i0+=seg){ const i1=Math.min(n,i0+seg), f=i0/n; strokePts(g,q,w*2.6,col,0.08*(1-0.5*f),i0,i1); }
+    const cd=[0]; for(let i=1;i<=n;i++) cd.push(cd[i-1]+Math.hypot(q[i][0]-q[i-1][0],q[i][1]-q[i-1][1]));   /* keep the dash pattern continuous across chunks */
+    g.setLineDash([wu(6),wu(3.5)]);
+    for(let i0=0;i0<n;i0+=seg){ const i1=Math.min(n,i0+seg), f=i0/n; g.lineDashOffset=-cd[i0]; strokePts(g,q,w+wu(1.2),"#120f1c",0.4*(1-0.35*f),i0,i1); }
+    for(let i0=0;i0<n;i0+=seg){ const i1=Math.min(n,i0+seg), f=i0/n; g.lineDashOffset=-cd[i0]; strokePts(g,q,w,col,0.85-0.3*f,i0,i1); }
+    g.lineDashOffset=0;
+    g.setLineDash([]);
     g.restore(); g.globalAlpha=1;
   }
   return {beam,arc};

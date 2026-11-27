@@ -32145,9 +32145,11 @@ uniform float uPoolSize,uGy,uGS,uGDark,uGBlur,uGFire,uHazePlay; uniform vec3 uFo
 varying vec2 vUv;
 /* play layer lighting: a dark cool ambient plus pools of light round the light sources; on the stone wall and ground only fires count */
 vec3 plLit(vec3 c, vec2 p, float gz){
-  vec3 L=uAmbC*(1.0-gz*uGDark);
+  vec3 L=uAmbC*(1.0-gz*uGDark), Pl=vec3(0.0);
   for(int i=0;i<6;i++){ vec3 lp=uLp[i]; float R=max(lp.z*uPoolSize*mix(1.0,0.8,gz),1.0); float d=length(p-lp.xy); float f=clamp(1.0-d/R,0.0,1.0); f=f*f*(3.0-2.0*f);
-    L+=uLc[i]*(f*mix(1.0,uLf[i]*uGFire,gz)); }
+    Pl+=uLc[i]*(f*mix(1.0,uLf[i]*uGFire,gz)); }
+  Pl*=min(1.0,1.45/max(max(Pl.r,max(Pl.g,Pl.b)),0.0001));      /* overlapping pools can't pile up into a flat blown-out wash */
+  L+=Pl;
   float mx=max(c.r,max(c.g,c.b)), mn=min(c.r,min(c.g,c.b));
   float em=max(smoothstep(0.80,0.95,mx)*smoothstep(0.25,0.5,mx-mn), smoothstep(0.93,1.0,mn));
   return mix(c*L, c*max(L,vec3(1.0)), em);
@@ -32369,12 +32371,17 @@ function collect(){
   const {S:Sx,ox,oy,cw,ch}=geom, out=[], T=typeof time==="number"?time:0, still=typeof reduceMotion!=="undefined"&&reduceMotion?0:1;
   const sx=x=>x*Sx+ox, sy=y=>y*Sx+oy, vis=(x,y,r)=>x>-r&&x<cw+r&&y>-r&&y<ch+r;
   const c3=(wx,wy,z,d)=>({x:wx-W/2,y:H/2-wy,z,d});
+  /* a burning barrel is several torch entries on top of each other (2 flames + a baked glow): count each fire once, or their pools stack into one flat orange wash */
+  const fireOK=t=>!t.lamp&&!t.flash&&(t.soft||(typeof S32==="undefined"||S32[Math.floor(t.y+3)*W+Math.floor(t.x)])), fl0=[];
+  if(typeof torches!=="undefined") torches.forEach((t,i)=>{ if(fireOK(t)) fl0.push({i,x:t.x,y:t.y}); });
+  const dupe=(t,i)=>fl0.some(q=>Math.hypot(q.x-t.x,q.y-t.y)<(t.lamp?18:14)&&(t.lamp||q.i<i));
   if(typeof torches!=="undefined") torches.forEach((t,i)=>{
     if(t.flash) return; let r=0,I=0,col,fire=false;
+    if(dupe(t,i)) return;
     /* the game only draws a torch while the wall it is mounted on is still standing (drawTorches), and a lamp only while it is on: a blasted torch must stop lighting the scene too */
     if(!t.soft&&typeof S32!=="undefined"&&!S32[Math.floor(t.y+3)*W+Math.floor(t.x)]) return;
     if(t.lamp&&typeof lampOn==="function"&&!lampOn(t)) return;
-    if(!t.lamp){ r=95; I=1.0*(0.85+0.15*Math.sin(T*9+t.x)*still); col=[1,0.6,0.25]; fire=true; }
+    if(!t.lamp){ r=66; I=0.8*(0.85+0.15*Math.sin(T*9+t.x)*still); col=[1,0.6,0.25]; fire=true; }
     else if(t.bd&&t.r>=20){ r=t.r*3.4; I=0.55; col=toCol(t.glow); }
     else return;
     const px=sx(t.x), py=sy(t.y); if(!vis(px,py,r*Sx)) return;

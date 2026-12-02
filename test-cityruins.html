@@ -691,7 +691,7 @@ body.piloting #lab,body.piloting #labBack,body.piloting #labBar{display:none !im
    ===================================================================== */
 /* v6.3: read the turn-alert link (?g=game) once at start-up, before anything tidies the address bar */
 const BOOT_G=(()=>{try{return new URLSearchParams(location.search).get("g");}catch(e){return null;}})();
-const GAME_VER=123;   /* the number the game compares between phones; it is shown as 5.2 (see verName) */
+const GAME_VER=124;   /* the number the game compares between phones; it is shown as 5.2 (see verName) */
 const verName=n=>(n/10).toFixed(1);
 /* v32: names are kept short so the top bar never gets squeezed: fighters 10 letters, bands 12 */
 const NAME_MAX=10, BAND_MAX=12;
@@ -9267,7 +9267,12 @@ function pickActive(s,t){
 function mkMole(id,team,cls,name,x,y,hp,stat,armor,fuel){const k=stat|0;const m={id,team,cls,name,R:CLASSES[cls].R,x,y,hp,alive:hp>0,poison:k&3,root:(k>>2)&1,burn:(k>>3)&3,ward:(k>>5)&1,rested:(k>>6)&1,hidden:(k>>7)&3,
   blind:(k>>9)&1,emp:(k>>10)&1,cloak:(k>>11)&1,adren:(k>>13)&1,guard:(k>>14)&3,frz:(k>>16)&3,ctl:(k>>18)&1,slp:(k>>19)&1,ocls:null,armor:hp>0?clamp((armor|0)&127,0,ARMOR_MAX):0,dome:hp>0?clamp(((armor|0)>>7)&255,0,FIELD_DOME):0,domeN:hp>0?((armor|0)>>15)&3:0,fuel:fuel==null?FUEL_MAX:clamp(fuel|0,0,FUEL_MAX),used:{}};
   if(((k>>12)&1)&&hp>0&&roleOf(cls)!==5) mutate(m); return m;}
-function statBits(m){return (m.poison&3)|((m.root&1)<<2)|((m.burn&3)<<3)|((m.ward&1)<<5)|((m.rested&1)<<6)|((m.hidden&3)<<7)|((m.blind&1)<<9)|((m.emp&1)<<10)|((m.cloak&1)<<11)|((m.ocls!=null?1:0)<<12)|((m.adren&1)<<13)|((m.guard&3)<<14)|((m.frz&3)<<16)|((m.ctl&1)<<18)|((m.slp&1)<<19);}
+/* v12.4: act = this is the fighter whose turn it is. startTurn() has already moved his asleep / frozen / jammed / dazzled / adrenaline marks into
+   slpT, frzT, empT, blindT and adrenT, so they are written back into the plain marks here; the other phone runs startTurn() on what it receives and
+   gets them again. (Before, the state sent at the start of a turn had them wiped, so in online and friend games the fighter on the other phone
+   woke up, could attack and walked freely.) */
+function statBits(m,act){const T=k=>act&&m[k]?1:0;
+  return (m.poison&3)|((m.root&1)<<2)|((m.burn&3)<<3)|((m.ward&1)<<5)|((m.rested&1)<<6)|((m.hidden&3)<<7)|(((m.blind|T("blindT"))&1)<<9)|(((m.emp|T("empT"))&1)<<10)|((m.cloak&1)<<11)|((m.ocls!=null?1:0)<<12)|(((m.adren|T("adrenT"))&1)<<13)|((m.guard&3)<<14)|(((m.frz||(act?m.frzT|0:0))&3)<<16)|((m.ctl&1)<<18)|(((m.slp|T("slpT"))&1)<<19);}
 function mutate(m){if(m.ocls!=null)return;m.ocls=m.cls;m.cls=BRUTE;m.R=CLASSES[BRUTE].R;}
 function unmutate(m){if(m.ocls==null)return;const foot=m.y+SR(m);m.cls=m.ocls;m.ocls=null;m.R=CLASSES[m.cls].R;m.y=foot-SR(m)-0.5;m.carry=0;}
 /* a hidden sniper is just a bush: nothing can target, hurt or move him */
@@ -9328,7 +9333,7 @@ function craterStr(s){let c="";for(const k of s.craters)c+=b36(k[0]+40,3)+b36(k[
 const chunk=(c,n)=>{const a=[];for(let i=0;i<c.length;i+=n)a.push(c.slice(i,i+n));return a;};
 function encodeState(s){
   let lv=""; for(const L of s.lava) lv+=b36(L[0]+40,3)+b36(L[1]+40,2)+String(clamp(L[2],0,9));
-  return Object.assign({v:9,th:s.theme|0,ap:s.apoc,mo:(s.molten||[]).map(k=>[k[0],k[1],k[2]]),sn:s.sentries.map(k=>[k[0],k[1],k[2],k[3]]),sm:s.smoke.map(k=>[k[0],k[1],k[2]]),dc:s.decoys.map(d=>[d[0],d[1],d[2],d[3],d[4],d[5]]),mn:s.mines.map(k=>[k[0],k[1],k[2]?1:0]),cd:(s.cd||[]).slice(0,40),fd:s.fields.map(f=>[f[0],f[1],f[2]]),q:s.seq,s:s.seed,c:chunk(craterStr(s),896),m:s.moles.map(m=>[r1(m.x),Math.floor(m.y*10)/10,m.alive?m.hp:0,statBits(m),m.alive?(m.armor|0)|((m.dome|0)<<7)|((m.dome>0?m.domeN|0:0)<<15):0,m.fuel|0]),t:s.turnTeam,a:s.active,
+  return Object.assign({v:9,th:s.theme|0,ap:s.apoc,mo:(s.molten||[]).map(k=>[k[0],k[1],k[2]]),sn:s.sentries.map(k=>[k[0],k[1],k[2],k[3]]),sm:s.smoke.map(k=>[k[0],k[1],k[2]]),dc:s.decoys.map(d=>[d[0],d[1],d[2],d[3],d[4],d[5]]),mn:s.mines.map(k=>[k[0],k[1],k[2]?1:0]),cd:(s.cd||[]).slice(0,40),fd:s.fields.map(f=>[f[0],f[1],f[2]]),q:s.seq,s:s.seed,c:chunk(craterStr(s),896),m:s.moles.map(m=>[r1(m.x),Math.floor(m.y*10)/10,m.alive?m.hp:0,statBits(m,m.id===s.active),m.alive?(m.armor|0)|((m.dome|0)<<7)|((m.dome>0?m.domeN|0:0)<<15):0,m.fuel|0]),t:s.turnTeam,a:s.active,
     n:s.next.slice(),mu:s.moles.map(usedStr),o:s.winner,k:s.turnNo,so:s.soul.slice(),gs:s.gas.map(g=>[g[0],g[1],g[2]]),lv,
     b:s.bands.map(b=>({n:b.n,f:b.f.map(f=>[f[0],f[1]])})),iv:s.inv[0].concat(s.inv[1]),cr:s.crates.map(c=>[Math.round(c.x),Math.round(c.y),c.t]),wt:chunk(waterRLE(),896)},modernEncode(s),pirateEncode(s),japanEncode(s));
 }
@@ -10824,7 +10829,7 @@ function finishTurn(){
   const prev=activeMole();
   if(pcap>=0){const v=st.moles[pcap];pcap=-1;if(v&&v.alive&&!v.ctl&&!(prev&&prev.ctl)){resumeControl(v);return;}}
   const cursedSlot=!!(prev&&prev.ctl&&st.curse&&st.curse[0]===prev.id);
-  if(prev){releaseControl(prev);prev.frzT=0;prev.slpT=0;}
+  if(prev){releaseControl(prev);prev.frzT=0;prev.slpT=0;prev.empT=0;prev.blindT=0;prev.adrenT=0;}
   if(prev&&prev.root) prev.root=0;
   /* v6.1: the force-field dome goes up on one of the Mech's turns and comes down at the end of its next one */
   if(prev&&prev.dome>0){prev.domeN=(prev.domeN|0)-1;if(prev.domeN<=0){prev.dome=0;prev.domeN=0;if(prev.alive){domeHitFx(prev,true);toast(prev.name+"'s force field fades",TEAMS[prev.team].color);}}}
@@ -32590,7 +32595,7 @@ function slider(parent,label,min,max,step,get,set,fmt){
 }
 function refreshPanel(){
   if(!panel) return; panel.innerHTML="";
-  const h=document.createElement("h3"); h.innerHTML="<span>HD-2D · City Ruins <small style='opacity:.7'>(base v12.3 · test build 8)</small></span>"; const x=document.createElement("button"); x.textContent="×"; x.onclick=()=>panel.style.display="none"; h.appendChild(x); panel.appendChild(h);
+  const h=document.createElement("h3"); h.innerHTML="<span>HD-2D · City Ruins <small style='opacity:.7'>(base v12.4 · test build 9)</small></span>"; const x=document.createElement("button"); x.textContent="×"; x.onclick=()=>panel.style.display="none"; h.appendChild(x); panel.appendChild(h);
   const q=document.createElement("div"); q.style.cssText="display:flex;gap:6px;margin-bottom:4px"; for(const k of ["low","high"]){ const b=document.createElement("button"); b.textContent=k==="low"?"Low (2D, original)":"High (HD-2D)"; b.style.flex="1"; if(Q===k) b.className="sel"; b.onclick=()=>{ setQ(k); }; q.appendChild(b); } panel.appendChild(q);
   const qs=document.createElement("div"); qs.className="sec"; qs.textContent="Quick settings"; panel.appendChild(qs);
   slider(panel,"Brightness",0.5,2.0,0.01,()=>C.t.exp,v=>C.t.exp=v);
